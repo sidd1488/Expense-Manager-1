@@ -1,0 +1,6 @@
+{
+  "name": "Expense Manager",
+  "description": "Personal finance and expense tracker with multi-account balances, budgets, categories, and customizable reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

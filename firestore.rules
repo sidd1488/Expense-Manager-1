@@ -1,0 +1,280 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidHexColor(c) {
+      return c is string && c.size() >= 4 && c.size() <= 12 && c.matches('^#[0-9a-fA-F]{3,8}$');
+    }
+
+    function isValidIsoDate(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserSettings(data, userId) {
+      return data.userId == userId &&
+             data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 8 &&
+             data.theme in ['system', 'light', 'dark'] &&
+             data.seeded is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAccount(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.type in ['cash', 'bank', 'card', 'wallet', 'savings'] &&
+             (data.openingBalance is int || data.openingBalance is float) &&
+             data.openingBalance >= -1000000000 && data.openingBalance <= 1000000000 &&
+             isValidHexColor(data.color) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCategory(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.type in ['expense', 'income'] &&
+             data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 50 &&
+             isValidHexColor(data.color) &&
+             data.subs is list && data.subs.size() <= 50 &&
+             (data.subs.size() == 0 || data.subs[0] is map) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId == userId &&
+             data.type in ['expense', 'income', 'transfer'] &&
+             (data.amount is int || data.amount is float) &&
+             data.amount > 0 && data.amount <= 1000000000 &&
+             isValidIsoDate(data.date) &&
+             data.accountId is string && data.accountId.size() >= 1 && data.accountId.size() <= 128 &&
+             (!('toAccountId' in data) || (data.toAccountId is string && data.toAccountId.size() >= 1 && data.toAccountId.size() <= 128)) &&
+             (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 128)) &&
+             (!('subCategoryId' in data) || (data.subCategoryId is string && data.subCategoryId.size() >= 1 && data.subCategoryId.size() <= 128)) &&
+             (!('splits' in data) || (data.splits is list && data.splits.size() >= 2 && data.splits.size() <= 20 && data.splits[0] is map)) &&
+             data.payer is string && data.payer.size() <= 100 &&
+             data.payee is string && data.payee.size() <= 100 &&
+             data.note is string && data.note.size() <= 500 &&
+             (!('accountingTag' in data) || data.accountingTag in ['NORMAL', 'SALARY_ADVANCE', 'SALARY_SETTLEMENT', 'DEBT_PAID']) &&
+             (!('recurringRuleId' in data) || (data.recurringRuleId is string && data.recurringRuleId.size() >= 1 && data.recurringRuleId.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBudget(data, userId) {
+      return data.userId == userId &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 128 &&
+             (data.amount is int || data.amount is float) &&
+             data.amount > 0 && data.amount <= 1000000000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSavedReport(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.period in ['today', 'week', 'month', 'lastMonth', 'last3', 'year', 'lastYear', 'all', 'custom'] &&
+             (!('fromDate' in data) || isValidIsoDate(data.fromDate)) &&
+             (!('toDate' in data) || isValidIsoDate(data.toDate)) &&
+             data.types is list && data.types.size() >= 1 && data.types.size() <= 2 && data.types[0] is string &&
+             data.categoryIds is list && data.categoryIds.size() <= 100 && (data.categoryIds.size() == 0 || data.categoryIds[0] is string) &&
+             data.subIds is list && data.subIds.size() <= 200 && (data.subIds.size() == 0 || data.subIds[0] is string) &&
+             data.accountIds is list && data.accountIds.size() <= 100 && (data.accountIds.size() == 0 || data.accountIds[0] is string) &&
+             data.payers is list && data.payers.size() <= 100 && (data.payers.size() == 0 || data.payers[0] is string) &&
+             data.payees is list && data.payees.size() <= 100 && (data.payees.size() == 0 || data.payees[0] is string) &&
+             (!('minAmount' in data) || ((data.minAmount is int || data.minAmount is float) && data.minAmount >= 0 && data.minAmount <= 1000000000)) &&
+             (!('maxAmount' in data) || ((data.maxAmount is int || data.maxAmount is float) && data.maxAmount >= 0 && data.maxAmount <= 1000000000)) &&
+             data.keyword is string && data.keyword.size() <= 120 &&
+             data.groupBy in ['category', 'subcategory', 'payer', 'payee', 'account', 'month', 'day', 'weekday'] &&
+             data.metric in ['sum', 'count', 'average'] &&
+             data.sort in ['value', 'name', 'date'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidParty(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.role in ['payer', 'payee', 'both'] &&
+             (!('partyRole' in data) || data.partyRole in ['REGULAR', 'EMPLOYER', 'CREDIT_PARTY']) &&
+             (!('expectedMonthlySalary' in data) || ((data.expectedMonthlySalary is int || data.expectedMonthlySalary is float) && data.expectedMonthlySalary >= 0 && data.expectedMonthlySalary <= 1000000000)) &&
+             (!('salaryCycleDay' in data) || (data.salaryCycleDay is int && data.salaryCycleDay >= 1 && data.salaryCycleDay <= 28)) &&
+             (data.openingBalance is int || data.openingBalance is float) &&
+             data.openingBalance >= -1000000000 && data.openingBalance <= 1000000000 &&
+             isValidHexColor(data.color) &&
+             data.note is string && data.note.size() <= 200 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRecurringRule(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.type in ['expense', 'income'] &&
+             (data.amount is int || data.amount is float) &&
+             data.amount >= 0 && data.amount <= 1000000000 &&
+             (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 128)) &&
+             data.accountId is string && data.accountId.size() >= 1 && data.accountId.size() <= 128 &&
+             (!('partyId' in data) || (data.partyId is string && data.partyId.size() >= 1 && data.partyId.size() <= 128)) &&
+             data.partyName is string && data.partyName.size() <= 100 &&
+             data.frequency in ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] &&
+             data.dayOfMonth is int && data.dayOfMonth >= 1 && data.dayOfMonth <= 28 &&
+             data.nextRunDate is int && data.nextRunDate >= 0 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'currency', 'theme', 'seeded', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'currency', 'theme', 'seeded', 'createdAt', 'updatedAt']) &&
+                       isValidUserSettings(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       isValidUserSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['currency', 'theme', 'seeded', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /accounts/{accountId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow create: if isOwner(userId) && isValidId(accountId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'type', 'openingBalance', 'color', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'type', 'openingBalance', 'color', 'createdAt', 'updatedAt']) &&
+                         isValidAccount(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(accountId) &&
+                         isValidAccount(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'openingBalance', 'color', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      match /categories/{categoryId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(categoryId);
+        allow create: if isOwner(userId) && isValidId(categoryId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'type', 'icon', 'color', 'subs', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'type', 'icon', 'color', 'subs', 'createdAt', 'updatedAt']) &&
+                         isValidCategory(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(categoryId) &&
+                         isValidCategory(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'icon', 'color', 'subs', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(categoryId);
+      }
+
+      match /transactions/{transactionId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow create: if isOwner(userId) && isValidId(transactionId) &&
+                         incoming().keys().hasAll(['userId', 'type', 'amount', 'date', 'accountId', 'payer', 'payee', 'note', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'type', 'amount', 'date', 'accountId', 'toAccountId', 'categoryId', 'subCategoryId', 'splits', 'payer', 'payee', 'note', 'accountingTag', 'recurringRuleId', 'createdAt', 'updatedAt']) &&
+                         isValidTransaction(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(transactionId) &&
+                         isValidTransaction(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['type', 'amount', 'date', 'accountId', 'toAccountId', 'categoryId', 'subCategoryId', 'splits', 'payer', 'payee', 'note', 'accountingTag', 'recurringRuleId', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(transactionId);
+      }
+
+      match /budgets/{budgetId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(budgetId);
+        allow create: if isOwner(userId) && isValidId(budgetId) &&
+                         incoming().keys().hasAll(['userId', 'categoryId', 'amount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'categoryId', 'amount', 'createdAt', 'updatedAt']) &&
+                         isValidBudget(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(budgetId) &&
+                         isValidBudget(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'amount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(budgetId);
+      }
+
+      match /savedReports/{reportId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(reportId);
+        allow create: if isOwner(userId) && isValidId(reportId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'title', 'period', 'types', 'categoryIds', 'subIds', 'accountIds', 'payers', 'payees', 'keyword', 'groupBy', 'metric', 'sort', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'title', 'period', 'fromDate', 'toDate', 'types', 'categoryIds', 'subIds', 'accountIds', 'payers', 'payees', 'minAmount', 'maxAmount', 'keyword', 'groupBy', 'metric', 'sort', 'createdAt', 'updatedAt']) &&
+                         isValidSavedReport(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(reportId) &&
+                         isValidSavedReport(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'title', 'period', 'fromDate', 'toDate', 'types', 'categoryIds', 'subIds', 'accountIds', 'payers', 'payees', 'minAmount', 'maxAmount', 'keyword', 'groupBy', 'metric', 'sort', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(reportId);
+      }
+
+      match /parties/{partyId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(partyId);
+        allow create: if isOwner(userId) && isValidId(partyId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'role', 'openingBalance', 'color', 'note', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'role', 'partyRole', 'expectedMonthlySalary', 'salaryCycleDay', 'openingBalance', 'color', 'note', 'createdAt', 'updatedAt']) &&
+                         isValidParty(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(partyId) &&
+                         isValidParty(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'partyRole', 'expectedMonthlySalary', 'salaryCycleDay', 'openingBalance', 'color', 'note', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(partyId);
+      }
+
+      match /recurringRules/{ruleId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(ruleId);
+        allow create: if isOwner(userId) && isValidId(ruleId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'type', 'amount', 'accountId', 'partyName', 'frequency', 'dayOfMonth', 'nextRunDate', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'type', 'amount', 'categoryId', 'accountId', 'partyId', 'partyName', 'frequency', 'dayOfMonth', 'nextRunDate', 'active', 'createdAt', 'updatedAt']) &&
+                         isValidRecurringRule(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(ruleId) &&
+                         isValidRecurringRule(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'type', 'amount', 'categoryId', 'accountId', 'partyId', 'partyName', 'frequency', 'dayOfMonth', 'nextRunDate', 'active', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(ruleId);
+      }
+    }
+  }
+}

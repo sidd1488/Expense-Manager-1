@@ -1,0 +1,479 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User preferences and onboarding initialization state",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "currency": {
+          "type": "string",
+          "description": "Selected currency symbol (e.g., ₹, $, €, £, ¥, AED, R, Rs)"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["system", "light", "dark"],
+          "description": "Appearance theme preference"
+        },
+        "seeded": {
+          "type": "boolean",
+          "description": "Whether starter categories and accounts have been initialized"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "currency", "theme", "seeded", "createdAt", "updatedAt"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Financial account (cash, bank, card, wallet, savings)",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the account"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["cash", "bank", "card", "wallet", "savings"],
+          "description": "Account type"
+        },
+        "openingBalance": {
+          "type": "number",
+          "description": "Initial balance of the account"
+        },
+        "color": {
+          "type": "string",
+          "description": "Hex color code for account badge"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "name", "type", "openingBalance", "color", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Expense or income category with nested sub-categories",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Category display name"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["expense", "income"],
+          "description": "Category transaction type"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Icon key mapped to Material vector icon"
+        },
+        "color": {
+          "type": "string",
+          "description": "Hex color code for icon badge"
+        },
+        "subs": {
+          "type": "array",
+          "description": "Bounded list of sub-category maps with id and name"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "name", "type", "icon", "color", "subs", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Expense, income, or account-to-account transfer record",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["expense", "income", "transfer"],
+          "description": "Transaction type"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive monetary amount"
+        },
+        "date": {
+          "type": "string",
+          "description": "ISO local date YYYY-MM-DD"
+        },
+        "accountId": {
+          "type": "string",
+          "description": "Source or primary account ID"
+        },
+        "toAccountId": {
+          "type": "string",
+          "description": "Destination account ID for transfer transactions"
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Category ID for expense/income transactions"
+        },
+        "subCategoryId": {
+          "type": "string",
+          "description": "Sub-category ID for expense/income transactions"
+        },
+        "splits": {
+          "type": "array",
+          "description": "Optional list of 2-20 category split entries ({ categoryId, subCategoryId?, amount }) for multi-category transactions"
+        },
+        "payer": {
+          "type": "string",
+          "description": "Person or entity who paid / sent money"
+        },
+        "payee": {
+          "type": "string",
+          "description": "Merchant or person who received money"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note"
+        },
+        "accountingTag": {
+          "type": "string",
+          "enum": ["NORMAL", "SALARY_ADVANCE", "SALARY_SETTLEMENT", "DEBT_PAID"],
+          "description": "Auto-assigned accounting classification tag"
+        },
+        "recurringRuleId": {
+          "type": "string",
+          "description": "Optional RecurringRule document ID that generated this transaction"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "type", "amount", "date", "accountId", "payer", "payee", "note", "createdAt", "updatedAt"]
+    },
+    "Budget": {
+      "title": "Budget",
+      "description": "Monthly spending limit for an expense category",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Expense category document ID"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive monthly spending limit"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "categoryId", "amount", "createdAt", "updatedAt"]
+    },
+    "SavedReport": {
+      "title": "SavedReport",
+      "description": "Saved custom report configuration",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Saved report name"
+        },
+        "title": {
+          "type": "string",
+          "description": "Report display title"
+        },
+        "period": {
+          "type": "string",
+          "enum": ["today", "week", "month", "lastMonth", "last3", "year", "lastYear", "all", "custom"],
+          "description": "Date period preset"
+        },
+        "fromDate": {
+          "type": "string",
+          "description": "Custom range start date YYYY-MM-DD"
+        },
+        "toDate": {
+          "type": "string",
+          "description": "Custom range end date YYYY-MM-DD"
+        },
+        "types": {
+          "type": "array",
+          "description": "Included transaction types (expense, income)"
+        },
+        "categoryIds": {
+          "type": "array",
+          "description": "Filtered category IDs"
+        },
+        "subIds": {
+          "type": "array",
+          "description": "Filtered sub-category IDs"
+        },
+        "accountIds": {
+          "type": "array",
+          "description": "Filtered account IDs"
+        },
+        "payers": {
+          "type": "array",
+          "description": "Filtered payer names"
+        },
+        "payees": {
+          "type": "array",
+          "description": "Filtered payee names"
+        },
+        "minAmount": {
+          "type": "number",
+          "description": "Minimum transaction amount filter"
+        },
+        "maxAmount": {
+          "type": "number",
+          "description": "Maximum transaction amount filter"
+        },
+        "keyword": {
+          "type": "string",
+          "description": "Keyword filter"
+        },
+        "groupBy": {
+          "type": "string",
+          "enum": ["category", "subcategory", "payer", "payee", "account", "month", "day", "weekday"],
+          "description": "Grouping dimension"
+        },
+        "metric": {
+          "type": "string",
+          "enum": ["sum", "count", "average"],
+          "description": "Aggregation metric"
+        },
+        "sort": {
+          "type": "string",
+          "enum": ["value", "name", "date"],
+          "description": "Sort ordering"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "name", "title", "period", "types", "categoryIds", "subIds", "accountIds", "payers", "payees", "keyword", "groupBy", "metric", "sort", "createdAt", "updatedAt"]
+    },
+    "Party": {
+      "title": "Party",
+      "description": "Tracked payer or payee contact with opening balance and role",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the payer or payee"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["payer", "payee", "both"],
+          "description": "Primary direction of this contact"
+        },
+        "partyRole": {
+          "type": "string",
+          "enum": ["REGULAR", "EMPLOYER", "CREDIT_PARTY"],
+          "description": "Accounting behavior role (REGULAR, EMPLOYER, or CREDIT_PARTY)"
+        },
+        "expectedMonthlySalary": {
+          "type": "number",
+          "description": "Expected monthly salary for EMPLOYER parties"
+        },
+        "salaryCycleDay": {
+          "type": "integer",
+          "description": "Day of month (1-28) when the salary cycle begins for EMPLOYER parties"
+        },
+        "openingBalance": {
+          "type": "number",
+          "description": "Initial running balance (positive = receivable/they owe you, negative = payable/you owe them)"
+        },
+        "color": {
+          "type": "string",
+          "description": "Hex color code for avatar badge"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note or contact details"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "name", "role", "openingBalance", "color", "note", "createdAt", "updatedAt"]
+    },
+    "RecurringRule": {
+      "title": "RecurringRule",
+      "description": "Scheduled recurring income or expense rule processed daily and on app startup",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the recurring schedule"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["expense", "income"],
+          "description": "Transaction type generated by this rule"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Scheduled monetary amount (auto-calculated for EMPLOYER salary rules)"
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Optional category ID"
+        },
+        "accountId": {
+          "type": "string",
+          "description": "Account ID to post transactions into"
+        },
+        "partyId": {
+          "type": "string",
+          "description": "Optional linked Party document ID"
+        },
+        "partyName": {
+          "type": "string",
+          "description": "Display name of linked payer/payee"
+        },
+        "frequency": {
+          "type": "string",
+          "enum": ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"],
+          "description": "Recurrence frequency"
+        },
+        "dayOfMonth": {
+          "type": "integer",
+          "description": "Day of month (1-28) for monthly or yearly schedules"
+        },
+        "nextRunDate": {
+          "type": "integer",
+          "description": "Epoch milliseconds timestamp of the next scheduled execution"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this recurring schedule is active or paused"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "title", "type", "amount", "accountId", "partyName", "frequency", "dayOfMonth", "nextRunDate", "active", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Per-user settings and onboarding state"
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "User financial accounts"
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "User expense and income categories"
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "User expense, income, and transfer transactions"
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/Budget" },
+      "description": "User monthly category budgets"
+    },
+    "/users/{userId}/savedReports/{reportId}": {
+      "schema": { "$ref": "#/entities/SavedReport" },
+      "description": "User saved custom report configurations"
+    },
+    "/users/{userId}/parties/{partyId}": {
+      "schema": { "$ref": "#/entities/Party" },
+      "description": "User tracked payers, payees, employers, and credit/khata parties"
+    },
+    "/users/{userId}/recurringRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/RecurringRule" },
+      "description": "User recurring transaction schedules"
+    }
+  }
+}
